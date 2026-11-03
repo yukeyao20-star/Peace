@@ -1662,6 +1662,24 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0, -13.2)
 [node name="Campfire" type="Campfire" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.6, 0, -13.5)
 
+[node name="RiverCampTent" type="CampTent" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -93, 0, 59)
+
+[node name="RiverCampfire" type="Campfire" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -92.5, 0, 56.3)
+
+[node name="RiverCampBench" type="Bench" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.2, 0, 57)
+
+[node name="RiverCampJarLights" type="JarLights" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91, 0, 58)
+
+[node name="SeaWillow" type="WillowTree" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -144, 0, -30.5)
+
+[node name="SeaCairn" type="StoneCairn" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146, 0, -28)
+
 [node name="GameDirector" type="GameDirector" parent="." unique_id=1818518943]
 
 [node name="Ambience" type="Ambience" parent="." unique_id=564152197]
