@@ -1689,6 +1689,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -144, 0, -30.5)
 [node name="SeaCairn" type="StoneCairn" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146, 0, -28)
 
+[node name="YardBench" type="Bench" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0, 68)
+
+[node name="YardJarLights" type="JarLights" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -57, 0, 72)
+
 [node name="GameDirector" type="GameDirector" parent="." unique_id=1818518943]
 
 [node name="Ambience" type="Ambience" parent="." unique_id=564152197]
