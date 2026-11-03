@@ -1674,6 +1674,15 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -94.2, 0, 57)
 [node name="RiverCampJarLights" type="JarLights" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91, 0, 58)
 
+[node name="SeaPicnic" type="PicnicSpot" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146.5, 0, -30.5)
+
+[node name="RiverCampPaperBoat" type="PaperBoat" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90, 0, 57)
+
+[node name="RiverCampDandelions" type="DandelionField" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -95.5, 0, 53.5)
+
 [node name="SeaWillow" type="WillowTree" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -144, 0, -30.5)
 
