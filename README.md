@@ -91,6 +91,7 @@ scons platform=macos target=template_debug
 │   ├── assets/*.gdshader       # 水面/植被风/雪地/月亮 等着色器
 │   ├── assets/fonts/           # Noto Sans SC（中文 UI）
 │   └── bin/game3d.gdextension  # 告诉 Godot 去哪里加载各平台 C++ 库
+├── tools/blender/              # Blender 建模脚本与导出约定（glTF → project/assets/models）
 ├── godot-cpp/                  # C++ 绑定（git 子模块，勿手改）
 ├── SConstruct                  # 构建脚本（SCons）
 └── .github/workflows/          # build.yml 三平台库构建 · export.yml 三平台包导出
