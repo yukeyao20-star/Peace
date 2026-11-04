@@ -14,8 +14,21 @@ uniform float mottle_scale : hint_range(0.1, 12.0) = 3.6; // 斑驳密度（一�
 uniform float water_line = -0.55;                         // 静水线（湿石分界）
 uniform float wet_darken : hint_range(0.0, 1.0) = 0.50;   // 水线以下压暗程度
 uniform float wet_gloss : hint_range(0.0, 1.0) = 0.55;    // 湿石更滑一点
+// 天然岩石贴图：给每块石头增加真实的石面细节与法线（triplanar，无需 UV）
+uniform sampler2D rock_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_nrm : filter_linear_mipmap, repeat_enable;
+uniform float rock_tex_scale = 1.15;
 
 varying vec3 v_world;
+varying vec3 v_normal;
+
+vec3 tri_rgb(vec3 p, vec3 n, float scale) {
+	vec3 w = abs(n);
+	w /= (w.x + w.y + w.z + 0.0001);
+	return texture(rock_tex, p.zy * scale).rgb * w.x
+			+ texture(rock_tex, p.xz * scale).rgb * w.y
+			+ texture(rock_tex, p.xy * scale).rgb * w.z;
+}
 
 float hash31(vec3 p) {
 	p = fract(p * vec3(127.1, 311.7, 74.7));
@@ -41,6 +54,7 @@ float vnoise3(vec3 p) {
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -54,6 +68,15 @@ void fragment() {
 	// 水线以下 = 湿石：压暗、偏冷、更滑（在水面处平滑过渡，不留硬边）
 	float wet = 1.0 - smoothstep(water_line - 0.06, water_line + 0.24, v_world.y);
 	base = mix(base, base * vec3(0.50, 0.57, 0.66), wet * wet_darken);
+
+	// 岩石贴图细节：乘在顶点色上（贴图均值约 0.45 → 乘 1.9 回到原亮度）
+	vec3 rcol = tri_rgb(v_world, normalize(v_normal), rock_tex_scale);
+	base *= (rcol * 2.1 + 0.16);
+
+	// 法线细节（用 xz 主平面近似，石头多为朝上的面）
+	vec2 nxy = texture(rock_nrm, v_world.xz * rock_tex_scale).xy * 2.0 - 1.0;
+	vec3 wn = normalize(v_normal + vec3(nxy.x, 0.0, nxy.y) * 0.55);
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
 	ALBEDO = base;
 	ROUGHNESS = mix(0.96 - 0.12 * n, 0.52, wet * wet_gloss);

@@ -163,6 +163,11 @@ void Bird::build() {
 	}
 	meshutil::add_box(this, meshutil::load_toon_shader(), Vector3(0.09f, 0.02f, 0.15f),
 			Vector3(0.0f, 0.02f, 0.17f), wing_c);
+	// 眼睛：两粒小圆珠，鸟头立刻有神
+	meshutil::add_sphere(this, meshutil::load_toon_shader(), 0.012f,
+			Vector3(-0.045f, 0.075f, -0.215f), Color(0.04f, 0.04f, 0.04f));
+	meshutil::add_sphere(this, meshutil::load_toon_shader(), 0.012f,
+			Vector3(0.045f, 0.075f, -0.215f), Color(0.04f, 0.04f, 0.04f));
 
 	// 双翼：枢轴在肩部，翼板向外伸展
 	wing_r = memnew(Node3D);

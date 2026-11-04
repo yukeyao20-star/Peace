@@ -13,9 +13,22 @@ shader_type spatial;
 uniform float snow_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.93, 0.95, 0.99);
 uniform float snow_water_line = -0.55; // 水面海拔（TerrainBuilder 生成时写入）
+// 天然岩石贴图：陡坡与高海拔露岩处混入，给大山/崖壁细节（triplanar，无需 UV）
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_normal : filter_linear_mipmap, repeat_enable;
+uniform float rock_scale = 0.22;
+uniform float rock_strength = 1.0;
 
 varying vec3 w_normal; // 世界空间法线
 varying vec3 w_pos;    // 世界空间坐标
+
+vec3 tri_rgb(vec3 p, vec3 n, float scale) {
+	vec3 w = abs(n);
+	w /= (w.x + w.y + w.z + 0.0001);
+	return texture(rock_albedo, p.zy * scale).rgb * w.x
+			+ texture(rock_albedo, p.xz * scale).rgb * w.y
+			+ texture(rock_albedo, p.xy * scale).rgb * w.z;
+}
 
 float vhash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -51,6 +64,20 @@ void fragment() {
 		base *= 1.0 + tex * green_m;
 	}
 	float up = clamp(normalize(w_normal).y, 0.0, 1.0);
+
+	// ── 露岩：陡坡 + 高海拔噪声带，混入天然岩石贴图与法线细节 ──
+	float high_band = smoothstep(7.0, 20.0, w_pos.y) * (0.35 + 0.65 * vnoise(w_pos.xz * 0.12));
+	float rock_m = clamp(smoothstep(0.30, 0.68, 1.0 - up) + high_band * 0.75, 0.0, 1.0) * rock_strength;
+	if (rock_m > 0.001) {
+		vec3 wn = normalize(w_normal);
+		vec3 rcol = tri_rgb(w_pos, wn, rock_scale);
+		// 岩石颜色为主，掺一点原顶点色的暖度
+		base = mix(base, rcol * (0.85 + 0.15 * (base.r - base.b + 0.5)), rock_m);
+		vec2 rn2 = texture(rock_normal, w_pos.xz * rock_scale).xy * 2.0 - 1.0;
+		vec3 npert = normalize(wn + vec3(rn2.x, 0.0, rn2.y) * 0.55 * rock_m);
+		NORMAL = normalize((VIEW_MATRIX * vec4(npert, 0.0)).xyz);
+	}
+
 	float slope_m = smoothstep(0.60, 0.80, up); // 缓坡才积雪
 	// 水线上方 0.06~0.38m 渐入积雪带（湿沙圈不积雪，与湖岸湿沙带衔接）
 	float height_m = smoothstep(snow_water_line + 0.06, snow_water_line + 0.38, w_pos.y);
@@ -62,9 +89,9 @@ void fragment() {
 
 	// 高山常年积雪（山顶雪盖）：海拔高于 13.5m 的高山地带自然凝结常年白雪，
 	// 随海拔升高覆盖越厚，在山峰与山脊处形成巍峨壮丽的雪山胜景（陡峭崖壁不易挂雪，平缓山脊与山顶纯白如玉）
-	float mountain_snow_edge = 14.5 + (cov_n - 0.5) * 4.5; // 随噪声自然参差生长的雪线
+	float mountain_snow_edge = 21.0 + (cov_n - 0.5) * 5.5; // 随噪声自然参差生长的雪线
 	float peak_snow = smoothstep(mountain_snow_edge - 1.5, mountain_snow_edge + 4.5, w_pos.y);
-	float peak_slope = smoothstep(0.42, 0.72, up); // 稍微陡一点的山肩也能附着轻微冰雪
+	float peak_slope = smoothstep(0.50, 0.78, up); // 稍微陡一点的山肩也能附着轻微冰雪
 	float mountain_cov = peak_snow * peak_slope;
 	cov = max(cov, mountain_cov);
 

@@ -133,7 +133,7 @@ clusters = [
     (0.70, -0.55, 4.35, 0.70, 0.60, 0.70),
 ]
 
-LEAVES_PER_TREE = 2400
+LEAVES_PER_TREE = 4500
 for i in range(LEAVES_PER_TREE):
     cx, cy, cz, rx, ry, rz = clusters[i % len(clusters)]
     # 椭球内随机点（偏外层：r 的 0.55~1.0）
@@ -144,7 +144,7 @@ for i in range(LEAVES_PER_TREE):
     rr = rng.uniform(0.35, 1.0)
     pos = mathutils.Vector((cx + ux * rx * rr, cy + uy * ry * rr, cz + uz * rz * rr))
     rot = mathutils.Euler((rng.uniform(0, 6.283), rng.uniform(0, 6.283), rng.uniform(0, 6.283)))
-    scale = rng.uniform(0.85, 1.30)
+    scale = rng.uniform(0.95, 1.50)
     m = mathutils.Matrix.Translation(pos) @ rot.to_matrix().to_4x4() @ mathutils.Matrix.Scale(scale, 4)
     base = len(leaf_verts)
     for (vx, vy, vz) in LEAF_TPL:

@@ -149,3 +149,14 @@ rgb = leaf_dark[None, None, :] * (1.0 - leaf_n[..., None]) + leaf_light[None, No
 speck = (np.sin(u * 320.0 + v * 90.0) * 0.5 + 0.5)
 rgb *= (0.9 + 0.16 * speck)[..., None]
 save('leaves', rgb)
+
+
+# ---------------- 天然岩石（斑驳灰岩 + 裂纹） ----------------
+rock_n = np.clip(0.5 + periodic_noise(10) * 0.13 + periodic_noise(34) * 0.06, 0.0, 1.0)
+rock_base = np.array([0.46, 0.45, 0.43])
+rgb = rock_base[None, None, :] * (0.80 + 0.30 * rock_n[..., None])
+# 极淡的苔藓灰绿，不做大片色块
+moss = np.clip((periodic_noise(6) - 0.35) * 1.0, 0.0, 1.0) * 0.22
+rgb = rgb * (1.0 - moss[..., None] * 0.4) + np.array([0.32, 0.40, 0.28])[None, None, :] * moss[..., None]
+h = rock_n
+save('rock_natural', rgb, normal_from_height(h, 2.0))

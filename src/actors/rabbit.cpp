@@ -236,13 +236,42 @@ void Rabbit::build() {
 		mi->set_transform(t);
 		model->add_child(mi);
 	}
-	MeshInstance3D *head_mi = meshutil::add_box(model, shader, Vector3(0.19f, 0.18f, 0.19f), Vector3(0.0f, 0.24f, -0.16f), fur);
-	head_mi->set_material_override(coat_mat);
+	// 头：圆润椭球 + 口鼻 + 鼻头 + 眼睛（比方块头更讨喜）
+	{
+		Ref<SphereMesh> head_sm;
+		head_sm.instantiate();
+		head_sm->set_radius(0.105f);
+		head_sm->set_height(0.21f);
+		head_sm->set_radial_segments(10);
+		head_sm->set_rings(6);
+		head_sm->set_material(coat_mat);
+		MeshInstance3D *head_mi = memnew(MeshInstance3D);
+		head_mi->set_mesh(head_sm);
+		head_mi->set_position(Vector3(0.0f, 0.25f, -0.17f));
+		model->add_child(head_mi);
+	}
+	{
+		Ref<SphereMesh> muzzle;
+		muzzle.instantiate();
+		muzzle->set_radius(0.052f);
+		muzzle->set_height(0.09f);
+		muzzle->set_radial_segments(8);
+		muzzle->set_rings(4);
+		muzzle->set_material(meshutil::toon_material(shader, Color(0.84f, 0.79f, 0.72f)));
+		MeshInstance3D *mi = memnew(MeshInstance3D);
+		mi->set_mesh(muzzle);
+		mi->set_position(Vector3(0.0f, 0.215f, -0.255f));
+		mi->set_scale(Vector3(1.0f, 0.75f, 1.0f));
+		model->add_child(mi);
+	}
+	meshutil::add_sphere(model, shader, 0.016f, Vector3(0.0f, 0.24f, -0.30f), Color(0.86f, 0.47f, 0.50f));
+	meshutil::add_sphere(model, shader, 0.018f, Vector3(-0.055f, 0.275f, -0.245f), Color(0.05f, 0.04f, 0.04f));
+	meshutil::add_sphere(model, shader, 0.018f, Vector3(0.055f, 0.275f, -0.245f), Color(0.05f, 0.04f, 0.04f));
 	{
 		Ref<SphereMesh> tail;
 		tail.instantiate();
-		tail->set_radius(0.05f);
-		tail->set_height(0.09f);
+		tail->set_radius(0.068f);
+		tail->set_height(0.12f);
 		tail->set_radial_segments(6);
 		tail->set_rings(3);
 		tail->set_material(meshutil::toon_material(shader, tail_c));

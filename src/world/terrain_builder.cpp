@@ -1315,7 +1315,7 @@ void TerrainBuilder::get_stream_spline(float x, float z, float &r_dist, float &r
 	// 段3 (P3->P4): 小河峡谷奔流 2.0m -> 0.8m
 	// 段4 (P4->P5): 河口流入湖湾 0.8m -> -0.55m
 	// 段5 (P5->P6): 汇入大湖平齐水面 -0.55m
-	const float node_y[7] = { 22.0f, 18.0f, 3.0f, 2.0f, 0.8f, -0.55f, -0.55f };
+	const float node_y[7] = { 32.0f, 30.0f, 3.0f, 2.0f, 0.8f, -0.55f, -0.55f };
 	r_water_y = Math::lerp(node_y[best_seg], node_y[best_seg + 1], best_seg_t);
 }
 
@@ -1384,6 +1384,20 @@ float TerrainBuilder::terrain_height(float x, float z) const {
 	float dist_to_mountain = std::hypot(x - 116.0f, z - 116.0f);
 	float m_ridge = 1.0f - sstepf(0.0f, 68.0f, dist_to_mountain);
 	float m_noise = value_noise(x * 0.045f, z * 0.045f) * 7.5f;
+	// 岩脊与中频起伏：让山体不再是光滑的圆包；靠近溪流/瀑布的走廊保持原样，
+	// 避免把瀑布落脚点和山溪河槽顶歪。
+	float st_d2 = 0.0f, st_t2 = 0.0f, st_wy2 = 0.0f;
+	get_stream_spline(x, z, st_d2, st_t2, st_wy2);
+	float calm = sstepf(6.0f, 26.0f, st_d2);
+	const float wf_d = std::hypot(x - 92.5f, z - 92.5f);
+	calm = Math::min(calm, sstepf(9.0f, 30.0f, wf_d));
+	const float ridge = 1.0f - std::abs(value_noise(x * 0.11f + 13.0f, z * 0.11f - 7.0f) * 2.0f - 1.0f);
+	const float ridge2 = 1.0f - std::abs(value_noise(x * 0.055f - 21.0f, z * 0.055f + 17.0f) * 2.0f - 1.0f);
+	m_noise += ridge * 8.0f * m_ridge * calm;
+	m_noise += ridge2 * 9.0f * m_ridge * calm;
+	const float ridge3 = 1.0f - std::abs(value_noise(x * 0.032f + 51.0f, z * 0.032f - 33.0f) * 2.0f - 1.0f);
+	m_noise += ridge3 * 6.0f * m_ridge * calm;
+	m_noise += (value_noise(x * 0.07f + 31.0f, z * 0.07f + 9.0f) - 0.5f) * 3.0f * m_ridge * calm;
 	float m_height = m_ridge * m_ridge * (38.0f + m_noise);
 	h += m_height;
 
@@ -1426,7 +1440,9 @@ float TerrainBuilder::terrain_height(float x, float z) const {
 	// 目标：地形地表与溪流/瀑布绝对严丝合缝！小河深陷于河槽内，瀑布紧贴山体峭壁飞流直下，绝不悬空！
 	if (s_t >= 0.0f && s_t <= 1.0f) {
 		// 溪谷走廊：将山体和地面顺滑引导至溪流水系
-		float w_canyon = 1.0f - sstepf(4.5f, 15.0f, s_dist);
+		// 上游（接近山顶的取水口）收窄峡谷，避免在山顶切出一整圈大坑
+		float canyon_narrow = Math::lerp(0.55f, 1.0f, sstepf(0.10f, 0.32f, s_t));
+		float w_canyon = 1.0f - sstepf(4.5f * canyon_narrow, 15.0f * canyon_narrow, s_dist);
 		float bank_h = s_wy + 0.35f; // 两岸天然堤岸高出水面 0.35m
 		float bed_h = s_wy - 0.70f;  // 河床深凹于水面下 0.70m，形成充沛水深
 
@@ -1610,6 +1626,17 @@ void TerrainBuilder::build_terrain() {
 		terrain_mat->set_shader(snow_shader);
 		terrain_mat->set_shader_parameter("snow_amount", 0.0f);
 		terrain_mat->set_shader_parameter("snow_water_line", water_level);
+		Ref<Texture2D> rock_a = Ref<Texture2D>(Object::cast_to<Texture2D>(
+				ResourceLoader::get_singleton()->load("res://assets/textures/rock_natural.png").ptr()));
+		Ref<Texture2D> rock_n = Ref<Texture2D>(Object::cast_to<Texture2D>(
+				ResourceLoader::get_singleton()->load("res://assets/textures/rock_natural_normal.png").ptr()));
+		if (rock_a.is_valid()) {
+			terrain_mat->set_shader_parameter("rock_albedo", rock_a);
+		}
+		if (rock_n.is_valid()) {
+			terrain_mat->set_shader_parameter("rock_normal", rock_n);
+		}
+		terrain_mat->set_shader_parameter("rock_scale", 0.22f);
 	} else {
 		WARN_PRINT("TerrainBuilder: snow_ground.gdshader 加载失败，地形无雪盖（用标准材质兜底）");
 	}
@@ -1883,7 +1910,7 @@ void TerrainBuilder::build_mountain_stream() {
 		Vector2(18.0f, 56.0f)
 	};
 	const float seg_lens[6] = { 14.14f, 11.31f, 17.20f, 24.17f, 19.70f, 21.54f };
-	const float node_y[7] = { 22.0f, 18.0f, 3.0f, 2.0f, 0.8f, -0.55f, -0.55f };
+	const float node_y[7] = { 32.0f, 30.0f, 3.0f, 2.0f, 0.8f, -0.55f, -0.55f };
 	float lens[7];
 	lens[0] = 0.0f;
 	for (int i = 0; i < 6; ++i) {
@@ -2048,7 +2075,7 @@ void TerrainBuilder::build_mountain_stream() {
 
 		const int WF_V_SEGS = 48; // 垂直高分辨率细分
 		const int WF_H_SEGS = 16; // 横向圆弧截面细分
-		Vector3 top_pos(100.0f, 18.2f, 100.0f);
+		Vector3 top_pos(100.0f, 30.2f, 100.0f);
 		Vector3 btm_pos(92.5f, 3.0f, 92.5f);
 		Vector3 flow_fwd = (btm_pos - top_pos);
 		flow_fwd.y = 0.0f;
@@ -2177,9 +2204,9 @@ void TerrainBuilder::build_mountain_stream() {
 		};
 
 		build_side_veil("WaterfallVeilLeft",
-			Vector3(97.6f, 17.6f, 102.4f), Vector3(90.8f, 3.0f, 95.0f), 2.2f);
+			Vector3(97.6f, 29.6f, 102.4f), Vector3(90.8f, 3.0f, 95.0f), 2.2f);
 		build_side_veil("WaterfallVeilRight",
-			Vector3(102.4f, 17.6f, 97.6f), Vector3(95.0f, 3.0f, 90.8f), 2.2f);
+			Vector3(102.4f, 29.6f, 97.6f), Vector3(95.0f, 3.0f, 90.8f), 2.2f);
 	}
 
 	// 瀑布跌水底潭翻滚白沫与激浪水花 (92.5, 3.2, 92.5) —— 采用柔和 billboard 水雾贴片与水滴粒子
@@ -2238,7 +2265,7 @@ void TerrainBuilder::build_mountain_stream() {
 		// 崖顶飞跃出水口飞沫 (Waterfall Crest Mist)
 		CPUParticles3D *crest_mist = memnew(CPUParticles3D);
 		crest_mist->set_name("WaterfallCrestMist");
-		crest_mist->set_position(Vector3(100.0f, 18.4f, 100.0f));
+		crest_mist->set_position(Vector3(100.0f, 30.4f, 100.0f));
 		crest_mist->set_amount(25);
 		crest_mist->set_lifetime(1.4f);
 		crest_mist->set_mesh(mist_quad);
@@ -2618,12 +2645,11 @@ void TerrainBuilder::build_vegetation() {
 		gst->begin(Mesh::PRIMITIVE_TRIANGLES);
 		struct Blade { float yaw, tilt, h, w; };
 		// 柔软细密风：5 叶/簇（3 外倾 + 2 中立短叶更蓬松），叶宽 ~4.5cm、尖部 30% 宽（不扎眼）
-		const Blade blades[5] = {
-			{ 0.0f, 0.16f, 0.28f, 0.046f },
-			{ 1.4f, 0.30f, 0.24f, 0.042f },
-			{ 2.9f, -0.24f, 0.26f, 0.044f },
-			{ 4.3f, 0.22f, 0.25f, 0.043f },
-			{ 5.6f, 0.04f, 0.19f, 0.040f }, // 中立短叶填心
+		// 3 叶/簇（原 5 叶）：实例数几乎不变，三角形与风摆顶点开销降约 40%
+		const Blade blades[3] = {
+			{ 0.0f, 0.16f, 0.29f, 0.052f },
+			{ 2.1f, 0.30f, 0.25f, 0.048f },
+			{ 4.4f, -0.24f, 0.27f, 0.050f },
 		};
 		for (const Blade &b : blades) {
 			float cy = std::cos(b.yaw), sy = std::sin(b.yaw);
@@ -3365,7 +3391,7 @@ void TerrainBuilder::build_vegetation() {
 		}
 		// 草甸分区：低频噪声划出"修剪草坪(矮) vs 野草疯长(高)"的片区性格
 		float meadow = value_noise(p.x * 0.045f + 3.3f, p.y * 0.045f - 8.8f);
-		float s = rnd(0.6f, 1.3f) * (0.75f + meadow * 0.75f);
+		float s = rnd(0.6f, 1.3f) * (0.75f + meadow * 0.75f) * 1.15f;
 		// MC 风格：草色按噪声"一坡一色"分片，同片区颜色接近，片间渐变
 		float gm = value_noise(p.x * 0.33f + 7.7f, p.y * 0.33f + 3.1f);
 		gm = clampf(gm + rnd(-0.09f, 0.09f), 0.0f, 1.0f); // 片内轻微抖动
@@ -3375,7 +3401,7 @@ void TerrainBuilder::build_vegetation() {
 			(void)rnd(0.0f, 0.05f);
 		}
 		grass.add(Vector3(p.x, h - 0.01f, p.y), rnd(0.0f, 6.2831f), rnd(-0.15f, 0.15f), s, c);
-		if (grass.count() >= 100000) { // 点缀密度（草毯已铺满，簇草只负责野趣）
+		if (grass.count() >= 90000) { // 点缀密度（草毯已铺满，簇草只负责野趣；2026-11 减半降开销）
 			break;
 		}
 	}
