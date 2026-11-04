@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://dbeg3mirje8xf"]
 
 [ext_resource type="Shader" uid="uid://18kinsfkywv4" path="res://assets/toon.gdshader" id="1_toon"]
+[ext_resource type="PackedScene" path="res://assets/models/barrel_test.glb" id="2_barrel"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_sky"]
 sky_top_color = Color(0.32, 0.54, 0.88, 1)
@@ -1694,6 +1695,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0, 68)
 
 [node name="YardJarLights" type="JarLights" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -57, 0, 72)
+
+[node name="CampBarrel" parent="." instance=ExtResource("2_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.5, -0.23, 59.5)
 
 [node name="GameDirector" type="GameDirector" parent="." unique_id=1818518943]
 
