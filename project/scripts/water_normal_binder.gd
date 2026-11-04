@@ -6,12 +6,15 @@ extends Node
 ## 这一步移进 TerrainBuilder；在那之前由这个 autoload 在运行时补齐。
 
 const TEX_PATH := "res://assets/textures/water_normal.png"
+const TEX2_PATH := "res://assets/textures/water_normal2.png"
 
 var _tex: Texture2D = null
+var _tex2: Texture2D = null
 var _bound := false
 
 func _ready() -> void:
 	_tex = load(TEX_PATH)
+	_tex2 = load(TEX2_PATH)
 	_bind_loop()
 
 func _bind_loop() -> void:
@@ -35,6 +38,7 @@ func _bind_all(node: Node) -> int:
 					var sm := mat as ShaderMaterial
 					if sm.get_shader_parameter("ripple_normal") == null:
 						sm.set_shader_parameter("ripple_normal", _tex)
+						sm.set_shader_parameter("ripple_normal2", _tex2)
 						found += 1
 	for c in node.get_children():
 		found += _bind_all(c)

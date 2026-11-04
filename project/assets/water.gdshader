@@ -25,8 +25,9 @@ uniform float normal_strength : hint_range(0.0, 3.0) = 1.0;
 // 可平铺水面法线贴图：两层不同尺度/方向滚动叠加，替代逐像素有限差分噪声。
 // 2 次纹理采样 ≈ 原来十几个 vnoise 调用的零头，是这版"更真 + 更省"的关键。
 uniform sampler2D ripple_normal : filter_linear_mipmap, repeat_enable;
+uniform sampler2D ripple_normal2 : filter_linear_mipmap, repeat_enable;
 uniform float ripple_scale : hint_range(0.05, 1.5) = 0.18;
-uniform float ripple_strength : hint_range(0.0, 2.0) = 0.45;
+uniform float ripple_strength : hint_range(0.0, 2.0) = 0.38;
 uniform float noise_scale : hint_range(0.1, 4.0) = 1.0;
 uniform float refraction_distort : hint_range(0.0, 0.15) = 0.045;
 uniform float foam_depth : hint_range(0.0, 2.0) = 0.32;
@@ -208,13 +209,16 @@ void fragment() {
 	vec2 rip1 = (wq + warp * 0.60) * ripple_scale + vec2(t * 0.050, t * 0.037);
 	vec2 rip2 = (wq + warp * 1.10) * ripple_scale * 2.7 - vec2(t * 0.072, -t * 0.055);
 	vec2 rip3 = (wq + warp * 1.55) * ripple_scale * 5.3 + vec2(-t * 0.095, t * 0.080);
-	// 三层各自旋转不同角度采样，彻底打散单一方向感
+	vec2 rip4 = (wq + warp * 2.10) * ripple_scale * 9.7 + vec2(t * 0.028, -t * 0.024);
+	// 四层、两张不同种子贴图、各自旋转采样：同一图案不会在湖面上明显重复
 	mat2 rot2 = mat2(vec2(cos(2.1), -sin(2.1)), vec2(sin(2.1), cos(2.1)));
 	mat2 rot3 = mat2(vec2(cos(-2.7), -sin(-2.7)), vec2(sin(-2.7), cos(-2.7)));
+	mat2 rot4 = mat2(vec2(cos(1.3), -sin(1.3)), vec2(sin(1.3), cos(1.3)));
 	vec3 tn1 = texture(ripple_normal, rip1).xyz * 2.0 - 1.0;
-	vec3 tn2 = texture(ripple_normal, rot2 * rip2).xyz * 2.0 - 1.0;
+	vec3 tn2 = texture(ripple_normal2, rot2 * rip2).xyz * 2.0 - 1.0;
 	vec3 tn3 = texture(ripple_normal, rot3 * rip3).xyz * 2.0 - 1.0;
-	vec2 slope = tn1.xy + tn2.xy * 0.55 + tn3.xy * 0.35;
+	vec3 tn4 = texture(ripple_normal2, rot4 * rip4).xyz * 2.0 - 1.0;
+	vec2 slope = tn1.xy + tn2.xy * 0.55 + tn3.xy * 0.35 + tn4.xy * 0.25;
 
 	// 雨点：保留轻量的雨环法线扰动（下雨时水面不再像玻璃）
 	if (rain_amount > 0.001) {
@@ -294,7 +298,7 @@ void fragment() {
 	// 强度由 SkyCycle 按白昼×晴天度驱动（夜里剩月光残量），结冰大幅衰减
 	float spec_t = pow(max(dot(reflect(-view_dir, n), sun_dir), 0.0), 240.0);
 	float spec_w = pow(max(dot(reflect(-view_dir, n), sun_dir), 0.0), 24.0);
-	col += glint_color * (spec_t * 2.6 + spec_w * 0.10) * sun_glint
+	col += glint_color * (spec_t * 1.7 + spec_w * 0.08) * sun_glint
 			* (1.0 - freeze_amount * 0.85);
 
 	// 夜间月光水路：朝月亮方向的宽反射带 + 细碎闪烁，湖面会拖出一条银蓝光路
@@ -512,7 +516,7 @@ void fragment() {
 		ALBEDO = col;
 		// 粗糙度压到很低 → 反射接近镜面（CS2 那种"液面镜子"的观感）；
 		// 泡沫处抬高粗糙度，浪花是哑光的白。
-		ROUGHNESS = mix(mix(0.015, 0.30, foam) + rain_amount * 0.08, 0.05, cover);
+		ROUGHNESS = mix(mix(0.030, 0.30, foam) + rain_amount * 0.08, 0.06, cover);
 		SPECULAR = 0.9;                    // 反射强度（阳光碎金高光 + 环境反射）
 		METALLIC = 0.0;
 	}
