@@ -44,7 +44,7 @@ add_child(scene)
 | 脚本 | 产物 | 用途 |
 | --- | --- | --- |
 | `make_test_barrel.py` | `barrel_test.glb` | 管线验证 + 河滩营地摆件 |
-| `make_ship_hull.py` | `ship_hull_test.glb` | 主船原型（外壳/甲板/舱室/舵轮） |
+| `make_ship_hull.py` | `ship_stage1..6.glb` | 主船按装配阶段拆成 5 个 glb（Stage5 的帆仍由 C++ 生成） |
 | `make_tree_hero.py` | `tree_hero.glb` | 主景树：2400 片独立叶片 + 树皮贴图 |
 | `make_bush_hero.py` | `bush_hero.glb` | 主景灌木：2200 片叶片 + 浆果 |
 
@@ -60,3 +60,20 @@ add_child(scene)
 
 > 下一次编译 C++ 时，建议把这两步挪进 TerrainBuilder / 材质创建处，
 > autoload 只作为过渡。
+
+
+## 主船的阶段拆分
+
+`make_ship_hull.py` 会把零件分到 6 个装配阶段，导出 `ship_stage1/2/3/4/6.glb`
+（阶段 5 是帆与帆索，仍由 C++ 生成以保留布面 shader 与 Peace 文字）：
+
+| 阶段 | 内容 |
+| --- | --- |
+| 1 | 龙骨、船首/船尾柱、9 根肋材 |
+| 2 | 弧面船壳、舷沿压条、板缝、船首斜桅、舷墙立柱与扶手 |
+| 3 | 甲板、舱室、屋顶、门窗、台阶、烟囱 |
+| 4 | 桅杆、横桁、桅箍、后支索、缆绳盘 |
+| 6 | 舵轮与轮毂、舵柄、尾舵、船灯、船名牌 |
+
+C++ 侧 `ShipQuest::build_ship()` 按 `ship_stageN.glb` 加载，安装进度到了就把对应
+节点设为可见；存档只存“已安装数量”，读档后按同一套阈值恢复。
