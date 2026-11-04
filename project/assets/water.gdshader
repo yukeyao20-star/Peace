@@ -14,14 +14,19 @@ shader_type spatial;
 // 背面在 fragment 里走独立的"水下水面穹顶"分支（见文件末尾），不吃正面那套折射/浪花。
 render_mode blend_mix, depth_draw_always, cull_disabled;
 
-uniform vec4 shallow_color : source_color = vec4(0.27, 0.62, 0.80, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.20, 0.55, 0.70, 1.0);
 uniform bool is_stream = false;                         // 是否为高山小溪（绕开大湖 shore_map 的 discard 裁切与拍岸浪）
 uniform bool is_waterfall = false;                      // 是否为悬崖飞瀑专属垂直水帘
-uniform vec4 deep_color : source_color = vec4(0.06, 0.31, 0.54, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.03, 0.20, 0.40, 1.0);
 uniform vec4 foam_color : source_color = vec4(0.93, 0.97, 1.0, 1.0);
 uniform float wave_height : hint_range(0.0, 0.5) = 0.075;
 uniform float wave_speed : hint_range(0.0, 4.0) = 1.1;
 uniform float normal_strength : hint_range(0.0, 3.0) = 1.0;
+// 可平铺水面法线贴图：两层不同尺度/方向滚动叠加，替代逐像素有限差分噪声。
+// 2 次纹理采样 ≈ 原来十几个 vnoise 调用的零头，是这版"更真 + 更省"的关键。
+uniform sampler2D ripple_normal : filter_linear_mipmap, repeat_enable;
+uniform float ripple_scale : hint_range(0.05, 1.5) = 0.18;
+uniform float ripple_strength : hint_range(0.0, 2.0) = 0.45;
 uniform float noise_scale : hint_range(0.1, 4.0) = 1.0;
 uniform float refraction_distort : hint_range(0.0, 0.15) = 0.045;
 uniform float foam_depth : hint_range(0.0, 2.0) = 0.32;
@@ -132,20 +137,6 @@ float ice_cracks(vec2 p) {
 	return clamp(c1 + c2 * 0.6, 0.0, 1.0);
 }
 
-// 完整水面高度场 = 双层滚动噪声 + 沿流向拉长的顺流层 + 高频微细节层 + 雨点涟漪。
-// 所有层共用这一个函数，有限差分求梯度时才能取到每一层真实的斜率。
-// 微细节层(d)：频率是主层的 ~3.4 倍 —— 法线碎纹的来源，SSR 反射随它细碎闪烁
-// （实机对比：没有这层时倒影"太整"，像贴图不像真水）。
-float water_height(vec2 a, vec2 b, vec2 c, vec2 d, vec2 pw, float amt) {
-	float base = vnoise(a) * 0.60 + vnoise(b) * 0.34 + (vnoise(c) - 0.5) * 0.22
-			+ (vnoise(d) - 0.5) * 0.15;
-	// 雨点涟漪：格子加密（涟漪更小更密）、幅度压低 —— 之前的"大圆圈"像气泡膜，
-	// 真实的雨打湖面是细密的小坑。
-	float rings = (rain_ring(pw * 3.4, TIME) + rain_ring(pw * 7.1 + 31.7, TIME * 1.23) * 0.55)
-			* amt * 0.26;
-	return base + rings;
-}
-
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_pos = wp;
@@ -198,23 +189,45 @@ void fragment() {
 	vec2 foam_p = wq + warp * 1.35;
 	float t = TIME * 0.9;
 
-	// 三层噪声高度场：两层反向滚动 + 一层沿流向拉长的顺流层（水流方向感）；
-	// 有限差分求梯度 → 法线（偏移量同步加到所有层，含雨环）
-	vec2 uv1 = p * 0.55 + vec2(t * 0.060, t * 0.045);
-	vec2 uv2 = p * 1.45 + vec2(-t * 0.085, t * 0.060);
-	vec2 across = vec2(flow_dir.y, -flow_dir.x); // 垂直于流向
-	// 沿流向坐标压缩（0.55）→ 纹理沿流向被拉长；顺流缓慢平移
-	vec2 uv3 = vec2(dot(p, across) * 1.9, dot(p, flow_dir) * 0.55) - vec2(0.0, t * 0.11);
-	// 高频微细节层：反向斜滚，把法线打碎（反射闪烁的"闪点"密度由它决定）
-	vec2 uv4 = p * 3.60 + vec2(-t * 0.150, -t * 0.115);
-	float e = 0.016; // 差分步长收窄 → 微法线细节更密（碎金高光的闪点来源）
-	float h0 = water_height(uv1, uv2, uv3, uv4, p, rain_amount);
-	float hx = water_height(uv1 + vec2(e, 0.0), uv2 + vec2(e, 0.0), uv3 + vec2(e, 0.0),
-			uv4 + vec2(e, 0.0), p + vec2(e, 0.0), rain_amount) - h0;
-	float hz = water_height(uv1 + vec2(0.0, e), uv2 + vec2(0.0, e), uv3 + vec2(0.0, e),
-			uv4 + vec2(0.0, e), p + vec2(0.0, e), rain_amount) - h0;
-	vec3 n = normalize(vec3(-hx * 7.0 * normal_strength, 1.0, -hz * 7.0 * normal_strength));
-	// 结冰衰减涟漪：冰面法线只剩极轻微的凹凸噪声（保留 8% 一点点质感）
+	// ── 大尺度涌浪的解析法线 ──
+	// 与顶点 wave_sum 同源的五个波列，直接求导（低频、几乎零成本），
+	// 负责"远处水面整体起伏"的倾斜；细碎波光交给下面的法线贴图。
+	float tw = TIME * wave_speed;
+	float a1 = world_pos.x * 1.35 + tw * 1.20;
+	float a2 = world_pos.z * 1.72 + tw * 0.95;
+	float a3 = dot(world_pos.xz, vec2(0.8, 1.15)) + tw * 1.65;
+	float a4 = dot(world_pos.xz, vec2(2.35, -1.90)) + tw * 2.40;
+	float a5 = dot(world_pos.xz, vec2(0.60, 0.80)) * 0.42 + tw * 0.72;
+	float big_dx = 0.45 * 1.35 * cos(a1) + 0.35 * 0.8 * cos(a3)
+			+ 0.18 * 2.35 * cos(a4) + 0.34 * 0.42 * 0.6 * cos(a5);
+	float big_dz = 0.30 * 1.72 * cos(a2) + 0.35 * 1.15 * cos(a3)
+			- 0.18 * 1.90 * cos(a4) + 0.34 * 0.42 * 0.8 * cos(a5);
+
+	// ── 双层滚动法线贴图 → 细碎波光 ──
+	// 用大尺度域扭曲扰动 UV，打散法线贴图的平铺重复
+	vec2 rip1 = (wq + warp * 0.60) * ripple_scale + vec2(t * 0.050, t * 0.037);
+	vec2 rip2 = (wq + warp * 1.10) * ripple_scale * 2.7 - vec2(t * 0.072, -t * 0.055);
+	vec2 rip3 = (wq + warp * 1.55) * ripple_scale * 5.3 + vec2(-t * 0.095, t * 0.080);
+	// 三层各自旋转不同角度采样，彻底打散单一方向感
+	mat2 rot2 = mat2(vec2(cos(2.1), -sin(2.1)), vec2(sin(2.1), cos(2.1)));
+	mat2 rot3 = mat2(vec2(cos(-2.7), -sin(-2.7)), vec2(sin(-2.7), cos(-2.7)));
+	vec3 tn1 = texture(ripple_normal, rip1).xyz * 2.0 - 1.0;
+	vec3 tn2 = texture(ripple_normal, rot2 * rip2).xyz * 2.0 - 1.0;
+	vec3 tn3 = texture(ripple_normal, rot3 * rip3).xyz * 2.0 - 1.0;
+	vec2 slope = tn1.xy + tn2.xy * 0.55 + tn3.xy * 0.35;
+
+	// 雨点：保留轻量的雨环法线扰动（下雨时水面不再像玻璃）
+	if (rain_amount > 0.001) {
+		float rr = rain_ring(p * 3.4, TIME) + rain_ring(p * 7.1 + 31.7, TIME * 1.23) * 0.55;
+		slope += vec2(rr) * 0.55 * rain_amount;
+	}
+
+	// 远处渐弱：细碎波光只在中近景明显，远岸保持平静，避免整片湖像磨砂玻璃
+	float dist_fade = 1.0 - smoothstep(5.0, 34.0, length(CAMERA_POSITION_WORLD - world_pos));
+	vec2 total_slope = slope * ripple_strength * normal_strength * mix(0.0, 1.0, dist_fade)
+			+ vec2(big_dx, big_dz) * 0.20;
+	vec3 n = normalize(vec3(total_slope.x, 1.0, total_slope.y));
+	// 结冰衰减涟漪：冰面法线只剩极轻微的凹凸（保留一点点质感）
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), freeze_amount * 0.92));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
@@ -262,7 +275,7 @@ void fragment() {
 
 	// 吸收：浅水清澈见底，深水自然过渡到浓郁深邃的碧蓝/宝石蓝（明丽晶莹，告别死黑发暗）
 	vec3 water_col = mix(shallow_color.rgb, deep_color.rgb, depth_fade);
-	float mix_w = clamp(depth_fade * 1.15, 0.15, 0.88);
+	float mix_w = clamp(depth_fade * 1.18, 0.10, 0.92);
 	vec3 base = mix(refr, water_col, mix_w);
 
 	// 菲涅尔：视角越平反射越强；反射色用"近似天空"按反射方向的高度取色
@@ -275,7 +288,7 @@ void fragment() {
 	// 反射分两层：引擎的环境反射 + 屏幕空间反射（SSR，需要不透明材质，见文件末尾注释）
 	// 负责"真实映出天空和岸"，这里的 sky_col 只作一层薄薄的兜底 —— 保证任何角度
 	// 水面都不发死，同时不把引擎那层真实反射盖掉。
-	vec3 col = mix(base, sky_col, fres * 0.32);
+	vec3 col = mix(base, sky_col, fres * 0.42);
 
 	// CS2 碎金高光：紧镜面瓣随波面法线抖动成闪烁光路 + 宽光泽瓣铺底；
 	// 强度由 SkyCycle 按白昼×晴天度驱动（夜里剩月光残量），结冰大幅衰减

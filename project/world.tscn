@@ -2,6 +2,14 @@
 
 [ext_resource type="Shader" uid="uid://18kinsfkywv4" path="res://assets/toon.gdshader" id="1_toon"]
 [ext_resource type="PackedScene" path="res://assets/models/barrel_test.glb" id="2_barrel"]
+[ext_resource type="Texture2D" path="res://assets/textures/wood_planks.png" id="3_wood"]
+[ext_resource type="Texture2D" path="res://assets/textures/wood_planks_normal.png" id="4_woodn"]
+[ext_resource type="Texture2D" path="res://assets/textures/stone_blocks.png" id="5_stone"]
+[ext_resource type="Texture2D" path="res://assets/textures/stone_blocks_normal.png" id="6_stonen"]
+[ext_resource type="Texture2D" path="res://assets/textures/roof_shingles.png" id="7_roof"]
+[ext_resource type="Texture2D" path="res://assets/textures/roof_shingles_normal.png" id="8_roofn"]
+[ext_resource type="PackedScene" path="res://assets/models/tree_hero.glb" id="9_tree"]
+[ext_resource type="PackedScene" path="res://assets/models/bush_hero.glb" id="10_bush"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_sky"]
 sky_top_color = Color(0.32, 0.54, 0.88, 1)
@@ -43,19 +51,27 @@ fog_light_color = Color(0.8, 0.87, 0.95, 1)
 fog_density = 0.0035
 fog_sky_affect = 0.15
 
-[sub_resource type="ShaderMaterial" id="StoneMat"]
-render_priority = 0
-shader = ExtResource("1_toon")
-shader_parameter/albedo = Color(0.64, 0.63, 0.58, 1)
-shader_parameter/rim = 0.3
-shader_parameter/roughness_value = 0.95
+[sub_resource type="StandardMaterial3D" id="StoneMat"]
+albedo_color = Color(1.12, 1.1, 1.05, 1)
+albedo_texture = ExtResource("5_stone")
+uv1_triplanar = true
+uv1_scale = Vector3(0.42, 0.42, 0.42)
+normal_enabled = true
+normal_texture = ExtResource("6_stonen")
+normal_scale = 0.9
+roughness = 0.94
+metallic_specular = 0.35
 
-[sub_resource type="ShaderMaterial" id="StoneDarkMat"]
-render_priority = 0
-shader = ExtResource("1_toon")
-shader_parameter/albedo = Color(0.55, 0.54, 0.49, 1)
-shader_parameter/rim = 0.3
-shader_parameter/roughness_value = 0.95
+[sub_resource type="StandardMaterial3D" id="StoneDarkMat"]
+albedo_color = Color(0.62, 0.62, 0.6, 1)
+albedo_texture = ExtResource("5_stone")
+uv1_triplanar = true
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+normal_enabled = true
+normal_texture = ExtResource("6_stonen")
+normal_scale = 0.8
+roughness = 0.96
+metallic_specular = 0.3
 
 [sub_resource type="ShaderMaterial" id="CrackMat"]
 render_priority = 0
@@ -77,29 +93,39 @@ emission_enabled = true
 emission = Color(1, 0.72, 0.35, 1)
 emission_energy_multiplier = 1.6
 
-[sub_resource type="ShaderMaterial" id="WoodWallMat"]
-render_priority = 0
-shader = ExtResource("1_toon")
-shader_parameter/albedo = Color(0.8, 0.62, 0.4, 1)
-shader_parameter/rim = 0.35
-shader_parameter/roughness_value = 0.9
+[sub_resource type="StandardMaterial3D" id="WoodWallMat"]
+albedo_texture = ExtResource("3_wood")
+uv1_triplanar = true
+uv1_scale = Vector3(0.55, 0.55, 0.55)
+normal_enabled = true
+normal_texture = ExtResource("4_woodn")
+normal_scale = 0.7
+roughness = 0.82
+metallic_specular = 0.3
 
-[sub_resource type="ShaderMaterial" id="WoodDarkMat"]
-render_priority = 0
-shader = ExtResource("1_toon")
-shader_parameter/albedo = Color(0.5, 0.33, 0.2, 1)
-shader_parameter/rim = 0.3
-shader_parameter/roughness_value = 0.9
+[sub_resource type="StandardMaterial3D" id="WoodDarkMat"]
+albedo_color = Color(0.68, 0.58, 0.48, 1)
+albedo_texture = ExtResource("3_wood")
+uv1_triplanar = true
+uv1_scale = Vector3(0.6, 0.6, 0.6)
+normal_enabled = true
+normal_texture = ExtResource("4_woodn")
+normal_scale = 0.6
+roughness = 0.88
+metallic_specular = 0.3
 
 [sub_resource type="PrismMesh" id="GableMesh"]
 size = Vector3(8.8, 2.0, 7.6)
 
-[sub_resource type="ShaderMaterial" id="RoofMat"]
-render_priority = 0
-shader = ExtResource("1_toon")
-shader_parameter/albedo = Color(0.58, 0.26, 0.19, 1)
-shader_parameter/rim = 0.3
-shader_parameter/roughness_value = 0.85
+[sub_resource type="StandardMaterial3D" id="RoofMat"]
+albedo_texture = ExtResource("7_roof")
+uv1_triplanar = true
+uv1_scale = Vector3(1.1, 1.1, 1.1)
+normal_enabled = true
+normal_texture = ExtResource("8_roofn")
+normal_scale = 0.9
+roughness = 0.8
+metallic_specular = 0.35
 
 [sub_resource type="StandardMaterial3D" id="SmokeMat"]
 transparency = 1
@@ -1698,6 +1724,33 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -57, 0, 72)
 
 [node name="CampBarrel" parent="." instance=ExtResource("2_barrel")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.5, -0.23, 59.5)
+
+[node name="TreeHero1" parent="." instance=ExtResource("9_tree")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 29, -0.27, 19.5)
+
+[node name="TreeHero2" parent="." instance=ExtResource("9_tree")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 25, -0.27, 24.5)
+
+[node name="TreeHero3" parent="." instance=ExtResource("9_tree")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, -54, -0.24, 66)
+
+[node name="TreeHero4" parent="." instance=ExtResource("9_tree")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -96, -0.2, 59)
+
+[node name="TreeHero5" parent="." instance=ExtResource("9_tree")]
+transform = Transform3D(1.25, 0, 0, 0, 1.25, 0, 0, 0, 1.25, 78, 2.27, 78)
+
+[node name="BushHero1" parent="." instance=ExtResource("10_bush")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 22, 0.35, 8)
+
+[node name="BushHero2" parent="." instance=ExtResource("10_bush")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 7, 0.35, 18)
+
+[node name="BushHero3" parent="." instance=ExtResource("10_bush")]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, -90, -0.37, 58)
+
+[node name="BushHero4" parent="." instance=ExtResource("10_bush")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -146, -0.23, -33)
 
 [node name="GameDirector" type="GameDirector" parent="." unique_id=1818518943]
 
