@@ -37,3 +37,26 @@ add_child(scene)
   之后再改会重新生成图像、把像素清空——这是踩过的坑，脚本里已按正确顺序写。
 - 贴图生成后先 `img.save()` 落盘，再 `img.pack()`；否则 glTF 里打包进去的可能是空图。
 - 新增/修改 `.glb` 后必须跑一次 Godot 编辑器导入（上面的第 2 步），游戏才能加载。
+
+
+## 已接入的模型
+
+| 脚本 | 产物 | 用途 |
+| --- | --- | --- |
+| `make_test_barrel.py` | `barrel_test.glb` | 管线验证 + 河滩营地摆件 |
+| `make_ship_hull.py` | `ship_hull_test.glb` | 主船原型（外壳/甲板/舱室/舵轮） |
+| `make_tree_hero.py` | `tree_hero.glb` | 主景树：2400 片独立叶片 + 树皮贴图 |
+| `make_bush_hero.py` | `bush_hero.glb` | 主景灌木：2200 片叶片 + 浆果 |
+
+贴图由 `tools/textures/make_surface_textures.py` / `make_water_normal.py` 生成，
+不放 2K/4K 大图，整套 new 资产约 5MB。
+
+## 风与运行时材质
+
+树/灌木的叶片材质在导入后是 StandardMaterial3D，无法做顶点风摆。
+`project/scripts/tree_wind_binder.gd`（autoload）会在运行时把材质名以
+`Leaves` 开头的 surface 换成 `assets/leaf_wind.gdshader` 的材质；树干和浆果保持原样。
+同理 `water_normal_binder.gd` 给 C++ 创建的水面材质补上法线贴图。
+
+> 下一次编译 C++ 时，建议把这两步挪进 TerrainBuilder / 材质创建处，
+> autoload 只作为过渡。
