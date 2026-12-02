@@ -1,5 +1,6 @@
 #include "hay_bales.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <godot_cpp/classes/box_mesh.hpp>

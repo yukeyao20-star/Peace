@@ -1,5 +1,6 @@
 #include "swallow_nest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <vector>

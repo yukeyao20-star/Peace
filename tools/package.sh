@@ -30,7 +30,7 @@ set -euo pipefail
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 PKG_NAME="peace"                 # deb 包名（改这里要同时改下面几处路径）
 PKG_DISPLAY="Peace"
-PKG_VERSION="${VERSION:-0.2.0-1}"
+PKG_VERSION="${VERSION:-0.2.1-1}"
 PKG_INSTALL_DIR="/opt/${PKG_NAME}"        # 游戏本体安装位置
 ICON_SRC="docs/Homestead.icns"
 JOBS="${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 4)}"

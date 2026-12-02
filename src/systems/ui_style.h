@@ -10,6 +10,7 @@
 //   描边：墨色 (0.05,0.05,0.08)，6~8px
 //   强调：暖金 (1.0,0.92,0.55)（结算/达成），警示暖红 (0.85,0.40,0.30)
 
+#include <algorithm>
 #include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/font_variation.hpp>
 #include <godot_cpp/classes/image.hpp>

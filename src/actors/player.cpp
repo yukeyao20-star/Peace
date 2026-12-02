@@ -2,6 +2,7 @@
 
 #include "../systems/ui_style.h"
 
+#include <algorithm>
 #include <cmath>
 
 // mingw / 严格 C++17 下 <cmath> 不保证提供 M_PI（POSIX 扩展），补一个兜底定义

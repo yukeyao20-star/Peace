@@ -1,5 +1,6 @@
 #include "birdbath.h"
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <vector>
